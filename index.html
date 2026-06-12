@@ -4,6 +4,12 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
 <title>FinTrack — учёт финансов</title>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#6366f1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FinTrack">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -123,6 +129,16 @@ header{background:var(--card);border-bottom:1px solid var(--border);position:sti
 .submit-btn.expense:hover{background:var(--expense-dark)}
 
 /* ── TOAST ── */
+/* ── INSTALL BANNER ── */
+.install-banner{position:fixed;bottom:0;left:0;right:0;background:#1e293b;color:#fff;padding:14px 20px;display:flex;align-items:center;gap:12px;z-index:300;transform:translateY(100%);transition:transform .35s cubic-bezier(.4,0,.2,1)}
+.install-banner.show{transform:translateY(0)}
+.ib-icon{font-size:32px;flex-shrink:0}
+.ib-text{flex:1}
+.ib-title{font-size:14px;font-weight:700;margin-bottom:2px}
+.ib-sub{font-size:12px;color:#94a3b8}
+.ib-btn{background:var(--accent);color:#fff;border:none;padding:9px 18px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;transition:background .2s}
+.ib-btn:hover{background:var(--accent-dark)}
+.ib-close{background:transparent;border:none;color:#64748b;font-size:20px;cursor:pointer;padding:4px;line-height:1}
 .toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(12px);background:#1e293b;color:#fff;padding:11px 22px;border-radius:12px;font-size:14px;font-weight:600;z-index:500;opacity:0;pointer-events:none;transition:all .3s;white-space:nowrap}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
@@ -241,6 +257,17 @@ header{background:var(--card);border-bottom:1px solid var(--border);position:sti
 </div>
 
 <div class="toast" id="toast"></div>
+
+<!-- INSTALL BANNER -->
+<div class="install-banner" id="installBanner">
+  <div class="ib-icon">📊</div>
+  <div class="ib-text">
+    <div class="ib-title">Установить FinTrack</div>
+    <div class="ib-sub">Добавить на экран — работает как приложение</div>
+  </div>
+  <button class="ib-btn" id="installBtn">Установить</button>
+  <button class="ib-close" onclick="dismissBanner()">✕</button>
+</div>
 
 <script>
 const INCOME_CATS  = ['💰 Зарплата','💻 Фриланс','📈 Инвестиции','🎁 Подарок','💳 Перевод','➕ Прочее'];
@@ -477,6 +504,51 @@ function showToast(msg) {
 }
 
 init();
+
+/* ── PWA ── */
+let deferredPrompt = null;
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  if (!localStorage.getItem('pwa_dismissed')) {
+    setTimeout(() => document.getElementById('installBanner').classList.add('show'), 2000);
+  }
+});
+
+document.getElementById('installBtn').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  if (outcome === 'accepted') dismissBanner();
+  deferredPrompt = null;
+});
+
+function dismissBanner() {
+  document.getElementById('installBanner').classList.remove('show');
+  localStorage.setItem('pwa_dismissed', '1');
+}
+
+window.addEventListener('appinstalled', () => {
+  dismissBanner();
+  showToast('✅ Приложение установлено!');
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js');
+}
+
+// iOS: показываем инструкцию вручную (iOS не поддерживает beforeinstallprompt)
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone = window.navigator.standalone;
+if (isIOS && !isStandalone && !localStorage.getItem('pwa_dismissed')) {
+  setTimeout(() => {
+    const b = document.getElementById('installBanner');
+    b.querySelector('.ib-sub').textContent = 'Нажмите  и выберите «На экран «Домой»';
+    b.querySelector('#installBtn').style.display = 'none';
+    b.classList.add('show');
+  }, 2000);
+}
 </script>
 </body>
 </html>

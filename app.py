@@ -36,6 +36,21 @@ def init_db():
 def index():
     return send_from_directory(BASE_DIR, 'index.html')
 
+@app.route('/manifest.json')
+def manifest():
+    return send_from_directory(BASE_DIR, 'manifest.json')
+
+@app.route('/sw.js')
+def service_worker():
+    resp = send_from_directory(BASE_DIR, 'sw.js')
+    resp.headers['Content-Type']  = 'application/javascript'
+    resp.headers['Cache-Control'] = 'no-cache'
+    return resp
+
+@app.route('/icon-<size>.png')
+def icon(size):
+    return send_from_directory(BASE_DIR, f'icon-{size}.png')
+
 
 @app.route('/api/transactions', methods=['GET'])
 def get_transactions():
