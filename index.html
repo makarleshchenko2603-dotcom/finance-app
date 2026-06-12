@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>FinTrack — учёт финансов</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f1f5f9;--card:#fff;--border:#e2e8f0;
+  --text:#0f172a;--muted:#64748b;--light:#94a3b8;
+  --income:#10b981;--income-bg:#ecfdf5;--income-dark:#059669;
+  --expense:#f43f5e;--expense-bg:#fff1f2;--expense-dark:#e11d48;
+  --accent:#6366f1;--accent-bg:#eef2ff;--accent-dark:#4f46e5;
+  --radius:14px;--shadow:0 2px 12px rgba(0,0,0,.07);
+}
+html{scroll-behavior:smooth}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+
+/* ── HEADER ── */
+header{background:var(--card);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100}
+.header-inner{max-width:1400px;margin:0 auto;padding:0 24px;height:62px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.logo{font-size:20px;font-weight:800;letter-spacing:-0.5px;color:var(--text)}
+.logo span{color:var(--accent)}
+.month-nav{display:flex;align-items:center;gap:8px}
+.month-nav button{width:32px;height:32px;border:1px solid var(--border);background:var(--card);border-radius:8px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:background .15s}
+.month-nav button:hover{background:var(--bg)}
+.month-label{font-size:15px;font-weight:700;min-width:130px;text-align:center;cursor:pointer}
+.header-right{display:flex;gap:8px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .2s}
+.btn-accent{background:var(--accent);color:#fff}
+.btn-accent:hover{background:var(--accent-dark)}
+.btn-outline{background:var(--card);color:var(--muted);border:1px solid var(--border)}
+.btn-outline:hover{background:var(--bg);color:var(--text)}
+
+/* ── MAIN ── */
+.main{max-width:1400px;margin:0 auto;padding:24px}
+
+/* ── SUMMARY CARDS ── */
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px}
+.sum-card{background:var(--card);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow);border:1px solid var(--border);position:relative;overflow:hidden}
+.sum-card::before{content:'';position:absolute;top:0;right:0;width:80px;height:80px;border-radius:0 0 0 80px;opacity:.12}
+.sum-card.balance::before{background:var(--accent)}
+.sum-card.income::before{background:var(--income)}
+.sum-card.expense::before{background:var(--expense)}
+.sum-icon{font-size:28px;margin-bottom:12px}
+.sum-label{font-size:12px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);font-weight:700;margin-bottom:6px}
+.sum-value{font-size:30px;font-weight:800;letter-spacing:-1px}
+.sum-card.balance .sum-value{color:var(--text)}
+.sum-card.income  .sum-value{color:var(--income-dark)}
+.sum-card.expense .sum-value{color:var(--expense-dark)}
+.sum-sub{font-size:12px;color:var(--light);margin-top:6px}
+
+/* ── LAYOUT ── */
+.layout{display:grid;grid-template-columns:1fr 380px;gap:20px;align-items:start}
+
+/* ── TRANSACTIONS ── */
+.transactions-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid var(--border);overflow:hidden}
+.tc-header{padding:20px 24px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.tc-header h2{font-size:16px;font-weight:700}
+.filter-tabs{display:flex;gap:4px;background:var(--bg);padding:4px;border-radius:10px}
+.filter-tab{padding:6px 14px;border-radius:7px;border:none;background:transparent;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer;transition:all .2s}
+.filter-tab.active{background:var(--card);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.1);font-weight:700}
+
+.tx-list{min-height:300px}
+.tx-empty{text-align:center;padding:60px 24px;color:var(--light)}
+.tx-empty .ei{font-size:48px;margin-bottom:12px}
+.tx-empty p{font-size:14px}
+.tx-item{display:flex;align-items:center;gap:14px;padding:14px 24px;border-bottom:1px solid var(--border);transition:background .15s}
+.tx-item:last-child{border-bottom:none}
+.tx-item:hover{background:#fafafa}
+.tx-cat-icon{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.tx-info{flex:1;min-width:0}
+.tx-name{font-size:14px;font-weight:600;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-date{font-size:12px;color:var(--light)}
+.tx-amount{font-size:16px;font-weight:800;white-space:nowrap}
+.tx-amount.income{color:var(--income-dark)}
+.tx-amount.expense{color:var(--expense-dark)}
+.tx-del{width:28px;height:28px;border:none;background:transparent;color:var(--light);cursor:pointer;border-radius:6px;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0}
+.tx-del:hover{background:var(--expense-bg);color:var(--expense)}
+
+/* ── RIGHT PANEL ── */
+.right-panel{display:flex;flex-direction:column;gap:20px}
+.chart-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid var(--border);padding:20px}
+.chart-card h3{font-size:14px;font-weight:700;margin-bottom:16px;color:var(--text)}
+.chart-wrap{position:relative;height:200px}
+
+/* category breakdown */
+.cat-list{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.cat-item{display:flex;align-items:center;gap:10px}
+.cat-bar-wrap{flex:1;background:var(--bg);border-radius:4px;height:6px;overflow:hidden}
+.cat-bar{height:100%;border-radius:4px;transition:width .5s}
+.cat-label{font-size:13px;font-weight:500;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat-val{font-size:13px;font-weight:700;white-space:nowrap;min-width:70px;text-align:right}
+
+/* ── MODAL ── */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;opacity:0;pointer-events:none;transition:opacity .25s;display:flex;align-items:center;justify-content:center;padding:20px}
+.overlay.open{opacity:1;pointer-events:all}
+.modal{background:var(--card);border-radius:20px;width:100%;max-width:480px;box-shadow:0 20px 60px rgba(0,0,0,.2);transform:translateY(16px) scale(.98);transition:transform .25s}
+.overlay.open .modal{transform:translateY(0) scale(1)}
+.modal-head{padding:24px 24px 0;display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.modal-head h3{font-size:18px;font-weight:800}
+.modal-close{width:32px;height:32px;border:none;background:var(--bg);border-radius:8px;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s}
+.modal-close:hover{background:var(--border)}
+.modal-body{padding:0 24px 24px}
+
+.type-toggle{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:20px;background:var(--bg);padding:5px;border-radius:12px}
+.type-btn{padding:10px;border:none;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;transition:all .2s;background:transparent;color:var(--muted)}
+.type-btn.income.active{background:var(--income-bg);color:var(--income-dark)}
+.type-btn.expense.active{background:var(--expense-bg);color:var(--expense-dark)}
+
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);margin-bottom:6px}
+.form-group input,.form-group select,.form-group textarea{width:100%;border:1.5px solid var(--border);border-radius:10px;padding:11px 14px;font-size:14px;color:var(--text);background:var(--card);outline:none;transition:border-color .2s;font-family:inherit}
+.form-group input:focus,.form-group select:focus{border-color:var(--accent)}
+.form-group textarea{resize:none;min-height:72px}
+.submit-btn{width:100%;padding:14px;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;transition:all .2s;margin-top:4px}
+.submit-btn.income{background:var(--income);color:#fff}
+.submit-btn.income:hover{background:var(--income-dark)}
+.submit-btn.expense{background:var(--expense);color:#fff}
+.submit-btn.expense:hover{background:var(--expense-dark)}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(12px);background:#1e293b;color:#fff;padding:11px 22px;border-radius:12px;font-size:14px;font-weight:600;z-index:500;opacity:0;pointer-events:none;transition:all .3s;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── RESPONSIVE ── */
+@media(max-width:1024px){.layout{grid-template-columns:1fr}.right-panel{display:grid;grid-template-columns:1fr 1fr}}
+@media(max-width:700px){.summary{grid-template-columns:1fr}.right-panel{grid-template-columns:1fr}.header-inner{flex-wrap:wrap;height:auto;padding:12px 16px;gap:10px}.main{padding:16px}.form-row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo">Fin<span>Track</span></div>
+    <div class="month-nav">
+      <button onclick="changeMonth(-1)">‹</button>
+      <div class="month-label" id="monthLabel"></div>
+      <button onclick="changeMonth(1)">›</button>
+    </div>
+    <div class="header-right">
+      <button class="btn btn-outline" onclick="exportCSV()">⬇ Excel</button>
+      <button class="btn btn-accent" onclick="openModal()">+ Добавить</button>
+    </div>
+  </div>
+</header>
+
+<div class="main">
+  <!-- SUMMARY -->
+  <div class="summary">
+    <div class="sum-card balance">
+      <div class="sum-icon">💼</div>
+      <div class="sum-label">Баланс</div>
+      <div class="sum-value" id="sumBalance">—</div>
+      <div class="sum-sub" id="sumBalanceSub"></div>
+    </div>
+    <div class="sum-card income">
+      <div class="sum-icon">📈</div>
+      <div class="sum-label">Доходы</div>
+      <div class="sum-value" id="sumIncome">—</div>
+      <div class="sum-sub" id="sumIncomeSub">за выбранный период</div>
+    </div>
+    <div class="sum-card expense">
+      <div class="sum-icon">📉</div>
+      <div class="sum-label">Расходы</div>
+      <div class="sum-value" id="sumExpense">—</div>
+      <div class="sum-sub" id="sumExpenseSub">за выбранный период</div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <!-- TRANSACTIONS -->
+    <div class="transactions-card">
+      <div class="tc-header">
+        <h2>Транзакции</h2>
+        <div class="filter-tabs">
+          <button class="filter-tab active" onclick="setFilter('all',this)">Все</button>
+          <button class="filter-tab" onclick="setFilter('income',this)">Доходы</button>
+          <button class="filter-tab" onclick="setFilter('expense',this)">Расходы</button>
+        </div>
+      </div>
+      <div class="tx-list" id="txList">
+        <div class="tx-empty"><div class="ei">💸</div><p>Нет транзакций за этот период</p></div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="right-panel">
+      <div class="chart-card">
+        <h3>📊 Доходы vs Расходы</h3>
+        <div class="chart-wrap"><canvas id="barChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>🍩 Расходы по категориям</h3>
+        <div class="chart-wrap"><canvas id="doughnutChart"></canvas></div>
+      </div>
+      <div class="chart-card" id="catBreakdown">
+        <h3>📋 Разбивка</h3>
+        <div class="cat-list" id="catList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD MODAL -->
+<div class="overlay" id="overlay" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Новая транзакция</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="type-toggle">
+        <button class="type-btn income active" id="typeIncome" onclick="setType('income')">📈 Доход</button>
+        <button class="type-btn expense" id="typeExpense" onclick="setType('expense')">📉 Расход</button>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Сумма (₽)</label>
+          <input type="number" id="fAmount" placeholder="0.00" min="0.01" step="0.01"/>
+        </div>
+        <div class="form-group">
+          <label>Дата</label>
+          <input type="date" id="fDate"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Категория</label>
+        <select id="fCategory"></select>
+      </div>
+      <div class="form-group">
+        <label>Описание (необязательно)</label>
+        <textarea id="fDesc" placeholder="Комментарий к транзакции…"></textarea>
+      </div>
+      <button class="submit-btn income" id="submitBtn" onclick="submitTransaction()">Добавить доход</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const INCOME_CATS  = ['💰 Зарплата','💻 Фриланс','📈 Инвестиции','🎁 Подарок','💳 Перевод','➕ Прочее'];
+const EXPENSE_CATS = ['🛒 Продукты','🚗 Транспорт','☕ Кафе','🏠 Жильё','👗 Одежда','💊 Здоровье','🎮 Развлечения','📱 Связь','📚 Образование','🔧 Прочее'];
+const CAT_COLORS   = ['#6366f1','#f43f5e','#f59e0b','#10b981','#3b82f6','#ec4899','#8b5cf6','#14b8a6','#f97316','#64748b'];
+
+let currentMonth = '', currentFilter = 'all', currentType = 'income';
+let barChart = null, doughnutChart = null;
+
+/* ── INIT ── */
+function init() {
+  const now = new Date();
+  currentMonth = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+  document.getElementById('fDate').value = now.toISOString().slice(0,10);
+  updateMonthLabel();
+  loadAll();
+}
+
+function updateMonthLabel() {
+  const [y,m] = currentMonth.split('-');
+  const label = new Date(+y, +m-1, 1).toLocaleString('ru-RU',{month:'long',year:'numeric'});
+  document.getElementById('monthLabel').textContent = label.charAt(0).toUpperCase()+label.slice(1);
+}
+
+function changeMonth(d) {
+  const [y,m] = currentMonth.split('-').map(Number);
+  const dt = new Date(y, m-1+d, 1);
+  currentMonth = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}`;
+  updateMonthLabel();
+  loadAll();
+}
+
+/* ── DATA ── */
+async function loadAll() {
+  await Promise.all([loadTransactions(), loadSummary()]);
+}
+
+async function loadTransactions() {
+  const res = await fetch(`/api/transactions?type=${currentFilter}&month=${currentMonth}`);
+  const data = await res.json();
+  renderTransactions(data);
+}
+
+async function loadSummary() {
+  const res = await fetch(`/api/summary?month=${currentMonth}`);
+  const data = await res.json();
+  renderSummary(data);
+  renderBarChart(data.monthly);
+  renderDoughnutChart(data.by_category);
+  renderCatBreakdown(data.by_category);
+}
+
+/* ── RENDER ── */
+function fmt(n) {
+  return Number(n).toLocaleString('ru-RU',{minimumFractionDigits:0,maximumFractionDigits:0})+' ₽';
+}
+
+function renderSummary(d) {
+  document.getElementById('sumBalance').textContent  = fmt(d.balance);
+  document.getElementById('sumIncome').textContent   = fmt(d.income);
+  document.getElementById('sumExpense').textContent  = fmt(d.expense);
+  const rate = d.income > 0 ? Math.round((1 - d.expense/d.income)*100) : 0;
+  document.getElementById('sumBalanceSub').textContent = rate >= 0 ? `Экономия ${rate}%` : 'Расходы превышают доходы';
+}
+
+function catIcon(cat) { return cat.split(' ')[0]; }
+function catName(cat) { return cat.split(' ').slice(1).join(' ') || cat; }
+
+function renderTransactions(list) {
+  const el = document.getElementById('txList');
+  if (!list.length) {
+    el.innerHTML = `<div class="tx-empty"><div class="ei">💸</div><p>Нет транзакций за этот период</p></div>`;
+    return;
+  }
+  el.innerHTML = list.map(t => {
+    const sign   = t.type === 'income' ? '+' : '−';
+    const cls    = t.type;
+    const bg     = t.type === 'income' ? 'var(--income-bg)' : 'var(--expense-bg)';
+    const desc   = t.description ? `<span style="color:var(--light)"> · ${t.description}</span>` : '';
+    return `<div class="tx-item">
+      <div class="tx-cat-icon" style="background:${bg}">${catIcon(t.category)}</div>
+      <div class="tx-info">
+        <div class="tx-name">${catName(t.category)}${desc}</div>
+        <div class="tx-date">${formatDate(t.date)}</div>
+      </div>
+      <div class="tx-amount ${cls}">${sign}${fmt(t.amount)}</div>
+      <button class="tx-del" onclick="deleteTx(${t.id})" title="Удалить">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function formatDate(d) {
+  return new Date(d+'T00:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'});
+}
+
+function renderBarChart(monthly) {
+  const labels  = monthly.map(m => { const [y,mo]=m.month.split('-'); return new Date(+y,+mo-1,1).toLocaleString('ru-RU',{month:'short'}); });
+  const incomes  = monthly.map(m => m.income);
+  const expenses = monthly.map(m => m.expense);
+  if (barChart) barChart.destroy();
+  barChart = new Chart(document.getElementById('barChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label:'Доходы',  data:incomes,  backgroundColor:'rgba(16,185,129,.85)', borderRadius:6 },
+        { label:'Расходы', data:expenses, backgroundColor:'rgba(244,63,94,.85)',  borderRadius:6 }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{ font:{size:12}, boxWidth:12 } } },
+      scales:{
+        x:{ grid:{display:false}, ticks:{font:{size:11}} },
+        y:{ grid:{color:'#f1f5f9'}, ticks:{font:{size:11}, callback:v=>v>=1000?Math.round(v/1000)+'к':v } }
+      }
+    }
+  });
+}
+
+function renderDoughnutChart(byCategory) {
+  const expCats = byCategory.filter(c => c.type === 'expense');
+  const labels  = expCats.map(c => catName(c.category));
+  const values  = expCats.map(c => c.total);
+  if (doughnutChart) doughnutChart.destroy();
+  if (!values.length) {
+    document.getElementById('doughnutChart').getContext('2d').clearRect(0,0,999,999);
+    return;
+  }
+  doughnutChart = new Chart(document.getElementById('doughnutChart'), {
+    type:'doughnut',
+    data:{ labels, datasets:[{ data:values, backgroundColor:CAT_COLORS, borderWidth:0, hoverOffset:6 }] },
+    options:{
+      responsive:true, maintainAspectRatio:false, cutout:'68%',
+      plugins:{ legend:{ position:'right', labels:{ font:{size:11}, boxWidth:10, padding:8 } } }
+    }
+  });
+}
+
+function renderCatBreakdown(byCategory) {
+  const expCats = byCategory.filter(c => c.type === 'expense');
+  const max = expCats.reduce((m,c) => Math.max(m,c.total), 0) || 1;
+  const el  = document.getElementById('catList');
+  if (!expCats.length) { el.innerHTML = '<p style="color:var(--light);font-size:13px">Нет данных</p>'; return; }
+  el.innerHTML = expCats.map((c,i) => `
+    <div class="cat-item">
+      <span style="font-size:18px">${catIcon(c.category)}</span>
+      <span class="cat-label">${catName(c.category)}</span>
+      <div class="cat-bar-wrap"><div class="cat-bar" style="width:${Math.round(c.total/max*100)}%;background:${CAT_COLORS[i%CAT_COLORS.length]}"></div></div>
+      <span class="cat-val" style="color:${CAT_COLORS[i%CAT_COLORS.length]}">${fmt(c.total)}</span>
+    </div>`).join('');
+}
+
+/* ── FILTER ── */
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadTransactions();
+}
+
+/* ── MODAL ── */
+function openModal() {
+  updateCategoryList();
+  document.getElementById('overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  document.getElementById('fAmount').focus();
+}
+function closeModal() {
+  document.getElementById('overlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+function handleOverlayClick(e) { if (e.target === document.getElementById('overlay')) closeModal(); }
+
+function setType(t) {
+  currentType = t;
+  document.getElementById('typeIncome').classList.toggle('active',  t==='income');
+  document.getElementById('typeExpense').classList.toggle('active', t==='expense');
+  document.getElementById('submitBtn').className = `submit-btn ${t}`;
+  document.getElementById('submitBtn').textContent = t==='income' ? 'Добавить доход' : 'Добавить расход';
+  updateCategoryList();
+}
+
+function updateCategoryList() {
+  const sel  = document.getElementById('fCategory');
+  const cats = currentType === 'income' ? INCOME_CATS : EXPENSE_CATS;
+  sel.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join('');
+}
+
+async function submitTransaction() {
+  const amount = parseFloat(document.getElementById('fAmount').value);
+  if (!amount || amount <= 0) { showToast('Введите сумму'); return; }
+  const payload = {
+    type:        currentType,
+    amount,
+    category:    document.getElementById('fCategory').value,
+    date:        document.getElementById('fDate').value,
+    description: document.getElementById('fDesc').value.trim()
+  };
+  const btn = document.getElementById('submitBtn');
+  btn.disabled = true; btn.textContent = 'Сохраняем…';
+  try {
+    const res = await fetch('/api/transactions', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+    if (res.ok) {
+      closeModal();
+      document.getElementById('fAmount').value = '';
+      document.getElementById('fDesc').value   = '';
+      showToast(currentType==='income' ? '✅ Доход добавлен' : '✅ Расход добавлен');
+      loadAll();
+    } else {
+      const d = await res.json();
+      showToast('Ошибка: ' + (d.error || 'попробуйте снова'));
+    }
+  } catch { showToast('Ошибка соединения'); }
+  finally { btn.disabled = false; btn.textContent = currentType==='income' ? 'Добавить доход' : 'Добавить расход'; }
+}
+
+async function deleteTx(id) {
+  if (!confirm('Удалить транзакцию?')) return;
+  await fetch(`/api/transactions/${id}`, { method:'DELETE' });
+  showToast('Удалено');
+  loadAll();
+}
+
+function exportCSV() {
+  window.location = `/api/export?month=${currentMonth}`;
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+init();
+</script>
+</body>
+</html>
